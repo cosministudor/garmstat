@@ -73,15 +73,21 @@
         const bottom = document.querySelector('.bottom');
         const demoBadge = document.querySelector('.demo');
         const garminSection = document.querySelector('#garmin-section');
+        const garminNavButton = document.querySelector('#garmin-nav-button');
+        const garminWelcomeButton = document.querySelector('#garmin-welcome-button');
         if (!bottom || !demoBadge) return;
 
         if (session?.user) {
             garminSection?.classList.remove('hidden');
+            garminNavButton?.classList.remove('hidden');
+            garminWelcomeButton?.classList.remove('hidden');
             bottom.innerHTML = `◉ &nbsp; ${session.user.email || 'Signed in'}<br><small style="color:#68758a">Live account</small>`;
             demoBadge.innerHTML = '● LIVE DATA';
             document.querySelector('#auth-signout')?.classList.remove('hidden');
         } else {
             garminSection?.classList.add('hidden');
+            garminNavButton?.classList.add('hidden');
+            garminWelcomeButton?.classList.add('hidden');
             bottom.innerHTML = '◉ &nbsp; Guest Account<br><small style="color:#68758a">Demonstration account</small>';
             demoBadge.innerHTML = '● DEMO MODE';
         }
@@ -93,7 +99,7 @@
             modal = document.createElement('div');
             modal.id = 'auth-modal';
             modal.className = 'modal hidden';
-            modal.innerHTML = `<div class="dialog"><button type="button" class="close auth-close" onclick="closeAuthModal()">×</button><h2>Supabase Account</h2><div id="auth-message"></div><input id="auth-name" type="text" placeholder="Display name" autocomplete="name"><input id="auth-email" type="email" placeholder="Email" autocomplete="email"><input id="auth-password" type="password" placeholder="Password (minimum 6 characters)" autocomplete="current-password"><button id="auth-signin" class="btn" type="button">Sign in</button><button id="auth-signup" class="btn secondary" type="button">Create account</button><button id="auth-reset" class="btn secondary" type="button">Reset password</button><button id="auth-signout" class="btn secondary hidden" type="button">Sign out</button></div>`;
+            modal.innerHTML = `<div class="dialog"><button type="button" class="close auth-close" onclick="closeAuthModal()">×</button><h2>Login to Garmin Analytics</h2><div id="auth-message"></div><input id="auth-name" type="text" placeholder="Display name" autocomplete="name"><input id="auth-email" type="email" placeholder="Email" autocomplete="email"><input id="auth-password" type="password" placeholder="Password (minimum 6 characters)" autocomplete="current-password"><button id="auth-signin" class="btn" type="button">Sign in</button><button id="auth-signup" class="btn secondary" type="button">Create account</button><button id="auth-reset" class="btn secondary" type="button">Reset password</button><button id="auth-signout" class="btn secondary hidden" type="button">Sign out</button></div>`;
             document.body.appendChild(modal);
 
             document.querySelector('#auth-signin').addEventListener('click', () => authenticate('signin'));

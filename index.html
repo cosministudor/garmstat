@@ -506,7 +506,8 @@
                     onclick="document.querySelector('#activities').scrollIntoView({behavior:'smooth'})">◷ &nbsp;
                     Activități</button><button
                     onclick="document.querySelector('#analysis').scrollIntoView({behavior:'smooth'})">▥ &nbsp;
-                    Analize</button><button onclick="openModal()">⌚ &nbsp; Conectare Garmin</button></nav>
+                    Analize</button><button id="garmin-nav-button" class="hidden" onclick="openModal()">⌚ &nbsp;
+                    Conectare Garmin</button></nav>
             <div class="label" style="margin-top:30px">SPORTURI</div>
             <nav class="nav"><button onclick="setSport('Alergare')">♧ &nbsp; Alergare</button><button
                     onclick="setSport('Ciclism')">🚲 &nbsp; Ciclism</button><button onclick="setSport('Drumeții')">⌁
@@ -524,7 +525,8 @@
                         <div class="eyebrow">— PANOU DE CONTROL</div>
                         <h1 class="h1">Bun venit înapoi!</h1>
                         <div class="sub">Urmărește-ți progresul. Înțelege-ți performanța. Depășește-ți limitele.</div>
-                    </div><button class="btn" onclick="openModal()">＋ &nbsp; Conectează Garmin</button>
+                    </div><button id="garmin-welcome-button" class="btn hidden" onclick="openModal()">＋ &nbsp;
+                        Conectează Garmin</button>
                 </div>
                 <div class="notice"><strong>ⓘ</strong>
                     <div><strong>Mod demonstrativ activ</strong><span>Valorile afișate sunt fictive. Conectarea Garmin
