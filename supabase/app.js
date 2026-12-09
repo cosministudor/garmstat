@@ -172,7 +172,11 @@
             options: { redirectTo: window.location.origin + '/' }
         });
         if (error) {
-            message.textContent = error.message;
+            if (error.code === 'validation_failed' || error.message?.toLowerCase().includes('provider')) {
+                message.textContent = 'Google sign-in is not enabled in Supabase yet. Configure the Google provider and OAuth credentials.';
+            } else {
+                message.textContent = error.message;
+            }
             message.className = 'auth-error';
         }
     }
