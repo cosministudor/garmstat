@@ -77,6 +77,7 @@
         if (session?.user) {
             bottom.innerHTML = `◉ &nbsp; ${session.user.email || 'Signed in'}<br><small style="color:#68758a">Live account</small>`;
             demoBadge.innerHTML = '● LIVE DATA';
+            document.querySelector('#auth-signout')?.classList.remove('hidden');
         } else {
             bottom.innerHTML = '◉ &nbsp; Guest Account<br><small style="color:#68758a">Demonstration account</small>';
             demoBadge.innerHTML = '● DEMO MODE';
@@ -89,11 +90,13 @@
             modal = document.createElement('div');
             modal.id = 'auth-modal';
             modal.className = 'modal hidden';
-            modal.innerHTML = `<div class="dialog"><button type="button" class="close" onclick="closeAuthModal()">×</button><h2>Supabase Account</h2><div id="auth-message"></div><input id="auth-email" type="email" placeholder="Email"><input id="auth-password" type="password" placeholder="Password (minimum 6 characters)"><button id="auth-signin" class="btn" type="button">Sign in</button><button id="auth-signup" class="btn secondary" type="button">Create account</button></div>`;
+            modal.innerHTML = `<div class="dialog"><button type="button" class="close" onclick="closeAuthModal()">×</button><h2>Supabase Account</h2><div id="auth-message"></div><input id="auth-name" type="text" placeholder="Display name" autocomplete="name"><input id="auth-email" type="email" placeholder="Email" autocomplete="email"><input id="auth-password" type="password" placeholder="Password (minimum 6 characters)" autocomplete="current-password"><button id="auth-signin" class="btn" type="button">Sign in</button><button id="auth-signup" class="btn secondary" type="button">Create account</button><button id="auth-reset" class="btn secondary" type="button">Reset password</button><button id="auth-signout" class="btn secondary hidden" type="button">Sign out</button></div>`;
             document.body.appendChild(modal);
 
             document.querySelector('#auth-signin').addEventListener('click', () => authenticate('signin'));
             document.querySelector('#auth-signup').addEventListener('click', () => authenticate('signup'));
+            document.querySelector('#auth-reset').addEventListener('click', resetPassword);
+            document.querySelector('#auth-signout').addEventListener('click', signOut);
         }
         modal.classList.remove('hidden');
     }
@@ -148,12 +151,16 @@
     }
 
     async function authenticate(mode) {
+        const name = document.querySelector('#auth-name').value.trim();
         const email = document.querySelector('#auth-email').value.trim();
         const password = document.querySelector('#auth-password').value;
         const message = document.querySelector('#auth-message');
+        const options = mode === 'signup' && name
+            ? { data: { display_name: name } }
+            : undefined;
         const result = mode === 'signin'
             ? await client.auth.signInWithPassword({ email, password })
-            : await client.auth.signUp({ email, password });
+            : await client.auth.signUp({ email, password, options });
 
         if (result.error) {
             message.textContent = result.error.message;
@@ -165,6 +172,34 @@
             ? 'Account created. Confirm the email if confirmation is enabled.'
             : 'Signed in successfully.';
         message.className = 'auth-success';
+    }
+
+    async function resetPassword() {
+        const email = document.querySelector('#auth-email').value.trim();
+        const message = document.querySelector('#auth-message');
+        if (!email) {
+            message.textContent = 'Enter your email address first.';
+            message.className = 'auth-error';
+            return;
+        }
+
+        const redirectTo = `${window.location.origin}/`;
+        const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
+        message.textContent = error ? error.message : 'Password reset email sent.';
+        message.className = error ? 'auth-error' : 'auth-success';
+    }
+
+    async function updatePassword() {
+        const password = document.querySelector('#auth-password').value;
+        const message = document.querySelector('#auth-message');
+        const { error } = await client.auth.updateUser({ password });
+        message.textContent = error ? error.message : 'Password updated successfully.';
+        message.className = error ? 'auth-error' : 'auth-success';
+    }
+
+    async function signOut() {
+        await client.auth.signOut();
+        window.location.reload();
     }
 
     async function init() {
@@ -203,12 +238,24 @@
         const { data: { session } } = await client.auth.getSession();
         syncAccount(session);
 
-        client.auth.onAuthStateChange((_event, nextSession) => {
+        client.auth.onAuthStateChange((event, nextSession) => {
             syncAccount(nextSession);
-            if (nextSession) loadLiveActivities();
-            else {
+
+            if (event === 'PASSWORD_RECOVERY') {
+                openAuthModal();
+                document.querySelector('#auth-signin').className = 'btn hidden';
+                document.querySelector('#auth-signup').className = 'btn secondary hidden';
+                document.querySelector('#auth-reset').textContent = 'Update password';
+                document.querySelector('#auth-reset').onclick = updatePassword;
+                document.querySelector('#auth-message').textContent = 'Enter a new password and choose Update password.';
+                document.querySelector('#auth-message').className = 'auth-success';
+            } else if (nextSession) {
+                loadLiveActivities();
+                loadGarminConnection();
+                const signOutButton = document.querySelector('#auth-signout');
+                if (signOutButton) signOutButton.classList.remove('hidden');
+            } else {
                 window.render = undefined;
-                window.location.reload();
             }
         });
 

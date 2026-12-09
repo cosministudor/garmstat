@@ -44,11 +44,15 @@ The Personal API flow is implemented through `supabase/functions/garmin-oauth/in
 
 The start action validates the signed-in Supabase user, stores a hashed OAuth state and PKCE verifier, and redirects to Garmin. The callback exchanges the authorization code, encrypts access and refresh tokens with AES-GCM, and stores them only in `garmin_connections`. The browser uses only the anon key and never receives Garmin secrets.
 
+## Implemented
+- Supabase registration, sign-in, password reset, recovery password update, sign-out, and display-name metadata.
+- PostgreSQL dashboard data for signed-in users with row-level isolation policies.
+- Secure Garmin OAuth code prepared for server-side token exchange and AES-GCM encryption.
+
 ## Next Steps
-1. Supabase Auth: registration, authentication, password reset, and invitations.
-2. PostgreSQL-powered dashboard with RLS tested for two users.
-3. Garmin Personal API for the application owner's account: credentials and callback live testing.
-4. Garmin Business API for external users, after Garmin approval.
-5. Secure synchronization, token encryption, and auditing.
+1. Deploy and test the Supabase schema with two real users.
+2. Configure Garmin Personal API credentials and test the live authorization callback.
+3. Garmin Business API for external users, after Garmin approval.
+4. Secure activity synchronization, token refresh, and audit logging.
 
 The Personal API is only for the personal account's data. The Business API and its permissions depend on Garmin approval and package selection. An administrator cannot view another user's private data.

@@ -30,6 +30,16 @@ alter table public.garmin_connections
   add column if not exists last_sync_at timestamptz;
 
 alter table public.profiles enable row level security; alter table public.activities enable row level security; alter table public.health_metrics enable row level security; alter table public.garmin_connections enable row level security;
+
+drop policy if exists "profile own read" on public.profiles;
+drop policy if exists "profile own update" on public.profiles;
+drop policy if exists "activities own all" on public.activities;
+drop policy if exists "metrics own read" on public.health_metrics;
+drop policy if exists "metrics own insert" on public.health_metrics;
+drop policy if exists "garmin own read" on public.garmin_connections;
+drop policy if exists "garmin own insert" on public.garmin_connections;
+drop policy if exists "garmin own update" on public.garmin_connections;
+
 create policy "profile own read" on public.profiles for select using(auth.uid()=id);
 create policy "profile own update" on public.profiles for update using(auth.uid()=id) with check(auth.uid()=id);
 create policy "activities own all" on public.activities for all using(auth.uid()=user_id) with check(auth.uid()=user_id);
