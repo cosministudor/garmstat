@@ -80,114 +80,132 @@ Deno.serve(async (req) => {
     if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
     try {
-        const url = new URL(req.url);
-        const action = url.searchParams.get("action") ?? "start";
-
-        if (action === "callback") {
-            const code = url.searchParams.get("code");
-            const returnedState = url.searchParams.get("state");
-            const error = url.searchParams.get("error");
-            if (error) throw new Error(url.searchParams.get("error_description") ?? error);
-            if (!code || !returnedState) throw new Error("Missing OAuth callback parameters");
-
-            const stateHash = await sha256(returnedState);
-            const admin = adminClient();
-            const { data: connection, error: lookupError } = await admin
-                .from("garmin_connections")
-                .select("id,user_id,oauth_code_verifier,oauth_redirect_uri")
-                .eq("oauth_state_hash", stateHash)
-                .eq("provider", "garmin_personal")
-                .maybeSingle();
-            if (lookupError) throw lookupError;
-            if (!connection?.oauth_code_verifier) throw new Error("Invalid or expired OAuth state");
-
-            const tokenResponse = await fetch(Deno.env.get("GARMIN_TOKEN_URL") ?? "", {
-                method: "POST",
-                headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-                body: new URLSearchParams({
-                    grant_type: "authorization_code",
-                    code,
-                    redirect_uri: connection.oauth_redirect_uri,
-                    code_verifier: connection.oauth_code_verifier,
-                    client_id: Deno.env.get("GARMIN_CLIENT_ID") ?? "",
-                    client_secret: Deno.env.get("GARMIN_CLIENT_SECRET") ?? "",
-                }),
-            });
-            const tokens = await tokenResponse.json();
-            if (!tokenResponse.ok) throw new Error(tokens.error_description ?? tokens.error ?? "Garmin token exchange failed");
-
-            const expiresAt = typeof tokens.expires_in === "number"
-                ? new Date(Date.now() + tokens.expires_in * 1000).toISOString()
-                : null;
-
-            const { error: updateError } = await admin
-                .from("garmin_connections")
-                .update({
-                    status: "connected",
-                    token_ciphertext: await encryptSecret(tokens.access_token),
-                    refresh_token_ciphertext: tokens.refresh_token ? await encryptSecret(tokens.refresh_token) : null,
-                    token_expires_at: expiresAt,
-                    oauth_state_hash: null,
-                    oauth_code_verifier: null,
-                })
-                .eq("id", connection.id)
-                .eq("user_id", connection.user_id);
-            if (updateError) throw updateError;
-
-            return Response.redirect(`${Deno.env.get("APP_URL") ?? url.origin}/?garmin=connected`, 302);
-        }
-
         if (req.method !== "POST") return json({ error: "POST required" }, 405);
 
         const body = await req.json().catch(() => ({}));
-        const requestedAction = typeof body.action === "string" ? body.action : action;
-        if (requestedAction !== "start") return json({ error: "Unknown action" }, 400);
-
+        const action = typeof body.action === "string" ? body.action : "start";
         const user = await authenticatedUser(req);
         const admin = adminClient();
+        const apiKey = Deno.env.get("GARMIN_PERSONAL_API_KEY")?.trim();
 
-        if (requestedAction === "start") {
-            const authUrl = Deno.env.get("GARMIN_AUTH_URL");
-            const tokenUrl = Deno.env.get("GARMIN_TOKEN_URL");
-            const clientId = Deno.env.get("GARMIN_CLIENT_ID");
-            const redirectUri = Deno.env.get("GARMIN_REDIRECT_URL");
-            if (!authUrl || !tokenUrl || !clientId || !Deno.env.get("GARMIN_CLIENT_SECRET") || !redirectUri) {
-                return json({ error: "Garmin OAuth configuration is incomplete" }, 503);
+        if (!apiKey) return json({ error: "GARMIN_PERSONAL_API_KEY is not configured" }, 503);
+
+        const baseUrl = "https://personal.connectapi.garmin.com";
+
+        async function obtainBearerToken() {
+            const response = await fetch(`${baseUrl}/personalapitoken-service/personal-api/personal-api-key/token`, {
+                method: "POST",
+                headers: {
+                    Accept: "*/*",
+                    Authorization: `ApiKey ${apiKey}`,
+                },
+            });
+            if (!response.ok) {
+                throw new Error(`Garmin Personal API token exchange failed (${response.status})`);
             }
+            const token = (await response.text()).trim();
+            if (!token) throw new Error("Garmin returned an empty bearer token");
+            return token;
+        }
 
-            const state = bytesToBase64Url(randomBytes(32));
-            const verifier = bytesToBase64Url(randomBytes(64));
-            const challenge = await pkceChallenge(verifier);
-            const stateHash = await sha256(state);
+        if (action === "start") {
+            const bearerToken = await obtainBearerToken();
+            if (!bearerToken) throw new Error("Unable to obtain Garmin bearer token");
 
             const { error: upsertError } = await admin
                 .from("garmin_connections")
                 .upsert({
                     user_id: user.id,
                     provider: "garmin_personal",
-                    status: "pending",
-                    oauth_state_hash: stateHash,
-                    oauth_code_verifier: verifier,
-                    oauth_redirect_uri: redirectUri,
-                    scopes: (Deno.env.get("GARMIN_SCOPES") ?? "").split(/\s+/).filter(Boolean),
+                    status: "connected",
+                    last_sync_at: null,
                 }, { onConflict: "user_id,provider" });
             if (upsertError) throw upsertError;
 
-            const authorization = new URL(authUrl);
-            authorization.searchParams.set("response_type", "code");
-            authorization.searchParams.set("client_id", clientId);
-            authorization.searchParams.set("redirect_uri", redirectUri);
-            authorization.searchParams.set("state", state);
-            authorization.searchParams.set("code_challenge", challenge);
-            authorization.searchParams.set("code_challenge_method", "S256");
-            const scopes = Deno.env.get("GARMIN_SCOPES");
-            if (scopes) authorization.searchParams.set("scope", scopes);
+            return json({ status: "connected" });
+        }
 
-            return json({ authorization_url: authorization.toString() });
+        if (action === "sync") {
+            const bearerToken = await obtainBearerToken();
+            const endDate = new Date();
+            const startDate = new Date(endDate);
+            startDate.setUTCDate(startDate.getUTCDate() - 30);
+            const iso = (date: Date) => date.toISOString().slice(0, 10);
+            const params = new URLSearchParams({
+                start: "0",
+                limit: "50",
+                startDate: iso(startDate),
+                endDate: iso(endDate),
+            });
+
+            const response = await fetch(
+                `${baseUrl}/activitylist-service/activities/search/activities?${params}`,
+                { headers: { Accept: "application/json", Authorization: `Bearer ${bearerToken}` } },
+            );
+            if (!response.ok) {
+                throw new Error(`Garmin activity request failed (${response.status})`);
+            }
+
+            const payload = await response.json();
+            const activities = Array.isArray(payload)
+                ? payload
+                : payload.activities ?? payload.activityList ?? payload.records ?? [];
+
+            const rows = activities.flatMap((activity: Record<string, unknown>) => {
+                const externalId = activity.activityId ?? activity.id;
+                const startedAt = activity.startTimeGMT ?? activity.startTimeLocal ?? activity.activityDate ?? activity.date;
+                if (externalId == null || startedAt == null) return [];
+
+                const activityType = activity.activityType;
+                const sport = typeof activityType === "string"
+                    ? activityType
+                    : typeof activityType === "object" && activityType !== null
+                        ? String((activityType as Record<string, unknown>).key ?? (activityType as Record<string, unknown>).typeKey ?? "Other")
+                        : String(activity.activityTypeKey ?? "Other");
+
+                const duration = Number(activity.duration ?? activity.elapsedDuration ?? activity.durationSeconds ?? 0);
+                const distance = activity.distance == null ? null : Number(activity.distance);
+                const calories = activity.calories == null ? null : Number(activity.calories);
+                const heartRate = activity.averageHR ?? activity.avgHeartRate ?? activity.averageHeartRate;
+
+                return [{
+                    user_id: user.id,
+                    source: "garmin",
+                    external_activity_id: String(externalId),
+                    sport,
+                    name: String(activity.activityName ?? activity.title ?? activity.name ?? "Garmin activity"),
+                    started_at: new Date(String(startedAt)).toISOString(),
+                    duration_seconds: Number.isFinite(duration) ? Math.round(duration) : 0,
+                    distance_m: distance == null || !Number.isFinite(distance) ? null : distance,
+                    calories: calories == null || !Number.isFinite(calories) ? null : Math.round(calories),
+                    avg_heart_rate: heartRate == null ? null : Math.round(Number(heartRate)),
+                    raw_summary: activity,
+                }];
+            });
+
+            if (rows.length) {
+                const { error: upsertError } = await admin
+                    .from("activities")
+                    .upsert(rows, { onConflict: "user_id,source,external_activity_id" });
+                if (upsertError) throw upsertError;
+            }
+
+            const syncedAt = new Date().toISOString();
+            const { error: connectionError } = await admin
+                .from("garmin_connections")
+                .upsert({
+                    user_id: user.id,
+                    provider: "garmin_personal",
+                    status: "connected",
+                    last_sync_at: syncedAt,
+                }, { onConflict: "user_id,provider" });
+            if (connectionError) throw connectionError;
+
+            return json({ status: "connected", synced: rows.length });
         }
 
         return json({ error: "Unknown action" }, 400);
     } catch (error) {
-        return json({ error: error instanceof Error ? error.message : "Garmin OAuth failed" }, 400);
+        return json({ error: error instanceof Error ? error.message : "Garmin Personal API failed" }, 400);
     }
 });

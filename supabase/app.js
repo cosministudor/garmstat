@@ -126,7 +126,21 @@
             openModal();
             return;
         }
-        if (data?.authorization_url) window.location.assign(data.authorization_url);
+
+        showNotice('Garmin connected', 'Personal API authorization completed. Synchronizing recent activities...');
+
+        const { data: syncData, error: syncError } = await client.functions.invoke('garmin-oauth', {
+            body: { action: 'sync' }
+        });
+
+        if (syncError) {
+            showNotice('Garmin sync unavailable', syncError.message);
+            return;
+        }
+
+        showNotice('Garmin synchronized', `${syncData?.synced ?? 0} recent activities imported.`);
+        await loadGarminConnection();
+        await loadLiveActivities();
     };
 
     async function loadGarminConnection() {

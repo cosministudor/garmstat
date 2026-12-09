@@ -40,12 +40,11 @@ The browser configuration must use only the Supabase anon key. Never expose the 
 ## Garmin Personal API
 The Personal API flow is implemented through `supabase/functions/garmin-oauth/index.ts`. Deploy it and configure these Supabase secrets:
 
-- `GARMIN_AUTH_URL`, `GARMIN_TOKEN_URL`, `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET`
-- `GARMIN_SCOPES`, `GARMIN_ACTIVITIES_URL`, `GARMIN_REDIRECT_URL`
-- `GARMIN_TOKEN_ENCRYPTION_KEY` (a 32-byte base64 key)
-- `APP_URL` (the public dashboard URL)
+- `GARMIN_PERSONAL_API_KEY`: the personal API key generated in Garmin Connect.
 
-The start action validates the signed-in Supabase user, stores a hashed OAuth state and PKCE verifier, and redirects to Garmin. The callback exchanges the authorization code, encrypts access and refresh tokens with AES-GCM, and stores them only in `garmin_connections`. The browser uses only the anon key and never receives Garmin secrets.
+Do not configure OAuth client, redirect, or consumer-secret variables for this Personal API flow. The Personal API key is exchanged for a 24-hour bearer token in the Edge Function and is never sent to the browser.
+
+The start action validates the signed-in Supabase user and exchanges the server-side Personal API key for a 24-hour Garmin bearer token. The sync action imports up to 50 activities from the previous 30 days into `activities`. The browser uses only the Supabase anon key and never receives the Garmin key or bearer token.
 
 ## Implemented
 - Supabase registration, sign-in, password reset, recovery password update, sign-out, and display-name metadata.
