@@ -66,7 +66,7 @@ jobs:
         run: |
           host="${SUPABASE_URL#*://}"
           project_ref="${host%%.*}"
-          supabase functions deploy garmin-oauth --project-ref "$project_ref" --no-verify-jwt
+          supabase functions deploy garmin-oauth --project-ref "$project_ref" --no-verify-jwt --yes
 
   deploy:
     needs: deploy-supabase
