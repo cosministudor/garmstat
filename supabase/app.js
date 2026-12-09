@@ -225,7 +225,20 @@
                 anonKey = config.supabasePublishableKey || '';
             }
         } catch {
-            // Demo mode remains available when deployed without the config endpoint.
+            // Vercel config is unavailable in local static-preview mode.
+        }
+
+        if (!url || !anonKey) {
+            try {
+                const localConfigResponse = await fetch('/supabase/runtime-config.json', { headers: { Accept: 'application/json' } });
+                if (localConfigResponse.ok) {
+                    const localConfig = await localConfigResponse.json();
+                    url = localConfig.supabaseUrl || '';
+                    anonKey = localConfig.supabasePublishableKey || '';
+                }
+            } catch {
+                // Demo mode remains available when no runtime config is present.
+            }
         }
 
         if (!document.querySelector('#auth-modal-styles')) {
@@ -244,7 +257,7 @@
         }
 
         if (!url || !anonKey || url.includes('YOUR_') || anonKey.includes('YOUR_')) {
-            showNotice('Demo mode', 'Add the Supabase URL and anon key to the meta tags in index.html to enable live data.');
+            showNotice('Demo mode', 'Configure the Vercel API config or local runtime config to enable live Supabase data.');
             return;
         }
 
