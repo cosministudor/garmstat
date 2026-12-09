@@ -29,7 +29,7 @@ Add these repository secrets:
 - `VERCEL_PROJECT_ID`: Vercel project ID for `garmstat`.
 - `SUPABASE_URL`: `https://yamiuknitmbavwxdtbcb.supabase.co`
 - `SUPABASE_PUBLISHABLE_KEY`: the Supabase publishable key.
-- `SUPABASE_ACCESS_TOKEN`: a Supabase personal access token used only by GitHub Actions.
+- `SUPABASE_ACCESS_TOKEN`: a Supabase personal access token beginning with `sbp_`. Create it at https://supabase.com/dashboard/account/tokens. Do not use the `sb_publishable_...` key here.
 
 The workflow derives `yamiuknitmbavwxdtbcb` from `SUPABASE_URL`. Database migrations in `supabase/migrations/` are applied by GitHub Actions before each Vercel deployment. Never put the Supabase service-role key or a personal access token in `index.html`, Vercel public environment variables, or source code.
 

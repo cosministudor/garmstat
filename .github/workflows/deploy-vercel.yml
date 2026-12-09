@@ -35,6 +35,10 @@ jobs:
             echo "SUPABASE_ACCESS_TOKEN is required" >&2
             exit 1
           fi
+          if [[ "$SUPABASE_ACCESS_TOKEN" != sbp_* ]]; then
+            echo "SUPABASE_ACCESS_TOKEN must be a Supabase personal access token beginning with sbp_. The publishable key is not valid here." >&2
+            exit 1
+          fi
           if [ -z "$SUPABASE_URL" ]; then
             echo "SUPABASE_URL is required" >&2
             exit 1
