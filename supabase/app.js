@@ -1,0 +1,167 @@
+(() => {
+    const url = document.querySelector('meta[name="supabase-url"]')?.content.trim();
+    const anonKey = document.querySelector('meta[name="supabase-anon-key"]')?.content.trim();
+    let client = null;
+    let liveActivities = [];
+
+    function showNotice(title, message) {
+        const notice = document.querySelector('.notice');
+        if (!notice) return;
+        notice.querySelector('strong')?.remove();
+        notice.innerHTML = `<strong>ⓘ</strong><div><strong>${title}</strong><span>${message}</span></div>`;
+    }
+
+    function formatDuration(seconds) {
+        const minutes = Math.round((Number(seconds) || 0) / 60);
+        if (minutes >= 60) return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+        return `${minutes} min`;
+    }
+
+    function formatDate(value) {
+        return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value));
+    }
+
+    function mapActivity(activity) {
+        return [
+            activity.name,
+            activity.sport,
+            formatDate(activity.started_at),
+            activity.distance_m == null ? '—' : `${(Number(activity.distance_m) / 1000).toFixed(1)} km`,
+            formatDuration(activity.duration_seconds),
+            activity.avg_heart_rate == null ? '—' : `${activity.avg_heart_rate} bpm`,
+            String(activity.calories ?? 0)
+        ];
+    }
+
+    function renderLive() {
+        const sport = document.querySelector('#sport')?.value;
+        const search = document.querySelector('#search')?.value.toLowerCase() || '';
+        const all = liveActivities.map(mapActivity).filter(activity =>
+            (sport === 'Toate sporturile' || activity[1] === sport) &&
+            activity.join(' ').toLowerCase().includes(search)
+        );
+
+        document.querySelector('#rows').innerHTML = all.map(activity => `<tr>
+      <td><span class="sport"><i class="dot" style="background:${({ Alergare: '#a18eff', Ciclism: '#5cc2ad', Drumeții: '#d6a45e', Înot: '#65a9e8', 'Sală / Fitness': '#e58c9a' })[activity[1]] || '#9aa6b2'}"></i>${activity[0]} <small style="color:#788498">· ${activity[1]}</small></span></td>
+      <td>${activity[2]}</td><td>${activity[3]}</td><td>${activity[4]}</td><td>${activity[5]}</td><td>${activity[6]} kcal</td>
+    </tr>`).join('') || '<tr><td colspan="6">No activities found for the selected filters.</td></tr>';
+
+        document.querySelector('#count').innerHTML = all.length;
+        const km = all.reduce((total, activity) => total + (parseFloat(activity[3]) || 0), 0);
+        document.querySelector('#distance').innerHTML = km.toFixed(1) + '<small>km</small>';
+        document.querySelector('#calories').innerHTML = all.reduce((total, activity) => total + Number(activity[6]), 0).toLocaleString('en-US') + '<small>kcal</small>';
+    }
+
+    async function loadLiveActivities() {
+        const { data, error } = await client
+            .from('activities')
+            .select('name,sport,started_at,duration_seconds,distance_m,calories,avg_heart_rate')
+            .order('started_at', { ascending: false });
+
+        if (error) {
+            showNotice('Database connection unavailable', error.message);
+            return;
+        }
+
+        liveActivities = data || [];
+        window.render = renderLive;
+        renderLive();
+        showNotice('Live Supabase data', `${liveActivities.length} activities visible under your account's RLS policies.`);
+    }
+
+    function syncAccount(session) {
+        const bottom = document.querySelector('.bottom');
+        const demoBadge = document.querySelector('.demo');
+        if (!bottom || !demoBadge) return;
+
+        if (session?.user) {
+            bottom.innerHTML = `◉ &nbsp; ${session.user.email || 'Signed in'}<br><small style="color:#68758a">Live account</small>`;
+            demoBadge.innerHTML = '● LIVE DATA';
+        } else {
+            bottom.innerHTML = '◉ &nbsp; Guest Account<br><small style="color:#68758a">Demonstration account</small>';
+            demoBadge.innerHTML = '● DEMO MODE';
+        }
+    }
+
+    function openAuthModal() {
+        let modal = document.querySelector('#auth-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'auth-modal';
+            modal.className = 'modal hidden';
+            modal.innerHTML = `<div class="dialog"><button type="button" class="close" onclick="closeAuthModal()">×</button><h2>Supabase Account</h2><div id="auth-message"></div><input id="auth-email" type="email" placeholder="Email"><input id="auth-password" type="password" placeholder="Password (minimum 6 characters)"><button id="auth-signin" class="btn" type="button">Sign in</button><button id="auth-signup" class="btn secondary" type="button">Create account</button></div>`;
+            document.body.appendChild(modal);
+
+            document.querySelector('#auth-signin').addEventListener('click', () => authenticate('signin'));
+            document.querySelector('#auth-signup').addEventListener('click', () => authenticate('signup'));
+        }
+        modal.classList.remove('hidden');
+    }
+
+    window.closeAuthModal = function () {
+        document.querySelector('#auth-modal')?.classList.add('hidden');
+    };
+
+    async function authenticate(mode) {
+        const email = document.querySelector('#auth-email').value.trim();
+        const password = document.querySelector('#auth-password').value;
+        const message = document.querySelector('#auth-message');
+        const result = mode === 'signin'
+            ? await client.auth.signInWithPassword({ email, password })
+            : await client.auth.signUp({ email, password });
+
+        if (result.error) {
+            message.textContent = result.error.message;
+            message.className = 'auth-error';
+            return;
+        }
+
+        message.textContent = mode === 'signup'
+            ? 'Account created. Confirm the email if confirmation is enabled.'
+            : 'Signed in successfully.';
+        message.className = 'auth-success';
+    }
+
+    async function init() {
+        if (!document.querySelector('#auth-modal-styles')) {
+            const styles = document.createElement('style');
+            styles.id = 'auth-modal-styles';
+            styles.textContent = `
+                #auth-modal.modal{position:fixed;inset:0;z-index:1000;background:#000b;display:grid;place-items:center;padding:20px}
+                #auth-modal .dialog{width:min(380px,100%);position:relative;display:grid;gap:12px;padding:24px;border:1px solid #293243;border-radius:8px;background:#171e2a}
+                #auth-modal h2{margin:0 0 4px;font:700 20px Manrope}
+                #auth-modal input{width:100%;border:1px solid #293243;border-radius:6px;background:#111722;color:#f2f4fa;padding:11px}
+                #auth-modal .close{position:absolute;top:10px;right:10px;border:0;background:none;color:#9aa4b6;font-size:20px;cursor:pointer}
+                #auth-modal .secondary{background:#293243}
+                #auth-message.auth-error{color:#f29aa7;font-size:12px}#auth-message.auth-success{color:#8ed0c2;font-size:12px}
+            `;
+            document.head.appendChild(styles);
+        }
+
+        if (!url || !anonKey || url.includes('YOUR_') || anonKey.includes('YOUR_')) {
+            showNotice('Demo mode', 'Add the Supabase URL and anon key to the meta tags in index.html to enable live data.');
+            return;
+        }
+
+        client = window.supabase.createClient(url, anonKey);
+        const { data: { session } } = await client.auth.getSession();
+        syncAccount(session);
+
+        client.auth.onAuthStateChange((_event, nextSession) => {
+            syncAccount(nextSession);
+            if (nextSession) loadLiveActivities();
+            else {
+                window.render = undefined;
+                window.location.reload();
+            }
+        });
+
+        const accountButton = document.querySelector('.bottom');
+        accountButton?.addEventListener('click', openAuthModal);
+
+        if (session) await loadLiveActivities();
+        else openAuthModal();
+    }
+
+    init();
+})();

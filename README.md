@@ -16,10 +16,13 @@ Real authentication, persistent storage, Garmin synchronization, and OAuth are n
 `supabase/schema.sql` defines the profile, activity, metric, and Garmin connection tables with Row Level Security. The policies allow access only to rows where `user_id = auth.uid()`. The administrator role does not bypass data isolation.
 
 ## Quick Publish
-1. Upload the folder to a private GitHub repository.
-2. Import the repository into Vercel or Netlify.
-3. No environment variables are required for this static version.
-4. For the next stage, create a Supabase project and run `supabase/schema.sql` in the SQL Editor.
+1. Create a Supabase project and run `supabase/schema.sql` in the SQL Editor.
+2. Set `meta name="supabase-url"` and `meta name="supabase-anon-key"` in `index.html` to the project's public URL and anon key.
+3. Upload the folder to a private GitHub repository.
+4. Import the repository into Vercel or Netlify.
+5. Create at least two test accounts, add activity rows for each account, and run `supabase/rls-test.sql` for the two-user isolation check.
+
+The browser configuration must use only the Supabase anon key. Never expose the service-role key in `index.html` or `app.js`.
 
 ## Next Steps
 1. Supabase Auth: registration, authentication, password reset, and invitations.
