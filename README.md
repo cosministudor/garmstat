@@ -1,4 +1,4 @@
-# Garmin Analytics MVP v0.1
+# Garmin Stats MVP v0.1
 
 A demonstrative, responsive MVP in English. Open `index.html` in a browser or publish the folder to a static hosting service (for example, Netlify or Vercel).
 
@@ -46,16 +46,9 @@ Do not configure OAuth client, redirect, or consumer-secret variables for this P
 
 The start action validates the signed-in Supabase user and exchanges the server-side Personal API key for a 24-hour Garmin bearer token. The sync action imports up to 50 activities from the previous 30 days into `activities`. The browser uses only the Supabase anon key and never receives the Garmin key or bearer token.
 
-## Google Sign-In Setup
-1. In Supabase, open **Authentication > Providers > Google** and enable Google.
-2. Create Google OAuth credentials in Google Cloud and enter the Client ID and Client Secret in Supabase.
-3. Add `https://yamiuknitmbavwxdtbcb.supabase.co/auth/v1/callback` as an authorized redirect URI in Google Cloud.
-4. In Supabase **Authentication > URL Configuration**, allow `https://garmstat.vercel.app/` and `http://localhost:4173/`.
-
-The dashboard Google button uses Supabase OAuth; it does not collect a Google password.
-
 ## Implemented
-- Supabase registration, sign-in, Google OAuth, password reset, recovery password update, sign-out, and display-name metadata.
+- Supabase email/password registration, sign-in, password reset, recovery password update, sign-out, and display-name metadata.
+- Automatic `profiles` row creation and backfill for every `auth.users` account.
 - PostgreSQL dashboard data for signed-in users with row-level isolation policies.
 - Secure Garmin Personal API bearer-token exchange and activity synchronization prepared for server-side use.
 
