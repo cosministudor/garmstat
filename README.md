@@ -29,6 +29,10 @@ Add these repository secrets:
 - `VERCEL_PROJECT_ID`: Vercel project ID for `garmstat`.
 - `SUPABASE_URL`: `https://yamiuknitmbavwxdtbcb.supabase.co`
 - `SUPABASE_PUBLISHABLE_KEY`: the Supabase publishable key.
+- `SUPABASE_ACCESS_TOKEN`: a Supabase personal access token used only by GitHub Actions.
+- `SUPABASE_PROJECT_REF`: `yamiuknitmbavwxdtbcb`.
+
+Database migrations in `supabase/migrations/` are applied by GitHub Actions before each Vercel deployment. Never put the Supabase service-role key or a personal access token in `index.html`, Vercel public environment variables, or source code.
 
 The publishable key is public and may be stored in GitHub Secrets, but it is passed as an environment variable at deployment time rather than committed to source. Never store a Supabase service-role key or Garmin client secret in GitHub Actions secrets for this static application; store those only in Supabase/Vercel server secret storage.
 
