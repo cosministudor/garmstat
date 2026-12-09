@@ -23,9 +23,6 @@ after insert on auth.users
 for each row execute function public.handle_new_user();
 
 alter table public.garmin_connections
-  add column if not exists oauth_state_hash text,
-  add column if not exists oauth_code_verifier text,
-  add column if not exists oauth_redirect_uri text,
   add column if not exists scopes text[],
   add column if not exists last_sync_at timestamptz;
 

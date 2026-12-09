@@ -660,9 +660,9 @@
         <div class="modal">
             <div class="pill">INTEGRARE GARMIN</div>
             <h2>Conectarea Garmin Connect</h2>
-            <p>Conectorul Garmin folosește OAuth pe server. Pentru conectarea reală sunt necesare aprobarea Garmin
-                Developer
-                Program și configurarea credențialelor și URL-urilor în Supabase Edge Functions.</p>
+            <p>Conectorul Garmin Personal API funcționează printr-o Edge Function pe server. Cheia personală Garmin
+                se configurează numai în secretele Supabase. Aplicația web autentifică utilizatorul Supabase și
+                solicită sincronizarea, fără a primi cheia sau tokenurile Garmin.</p>
             <ol>
                 <li><b>Contul tău:</b> Personal API, pentru propriile date.</li>
                 <li><b>Ceilalți utilizatori:</b> Business API, în funcție de aprobarea și drepturile acordate de Garmin.

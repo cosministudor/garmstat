@@ -62,7 +62,7 @@ jobs:
             exit 1
           fi
 
-      - name: Deploy Garmin OAuth function
+      - name: Deploy Garmin Personal API function
         run: |
           host="${SUPABASE_URL#*://}"
           project_ref="${host%%.*}"

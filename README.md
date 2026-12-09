@@ -10,7 +10,7 @@ A demonstrative, responsive MVP in English. Open `index.html` in a browser or pu
 - Modal with Garmin connection steps.
 
 ## What Is Not Active Yet
-Real authentication, persistent storage, Garmin synchronization, and OAuth are not available yet. The interface data is fictitious. Do not enter your Garmin password. Real connection requires approved Garmin access and server-side callback implementation.
+Garmin synchronization requires the server-side Personal API key and a live bearer-token test. The interface data is fictitious until synchronization succeeds. Do not enter your Garmin password or Personal API key in the browser.
 
 ## Database
 `supabase/schema.sql` defines the profile, activity, metric, and Garmin connection tables with Row Level Security. The policies allow access only to rows where `user_id = auth.uid()`. The administrator role does not bypass data isolation.
@@ -49,11 +49,11 @@ The start action validates the signed-in Supabase user and exchanges the server-
 ## Implemented
 - Supabase registration, sign-in, password reset, recovery password update, sign-out, and display-name metadata.
 - PostgreSQL dashboard data for signed-in users with row-level isolation policies.
-- Secure Garmin OAuth code prepared for server-side token exchange and AES-GCM encryption.
+- Secure Garmin Personal API bearer-token exchange and activity synchronization prepared for server-side use.
 
 ## Next Steps
 1. Deploy and test the Supabase schema with two real users.
-2. Configure Garmin Personal API credentials and test the live authorization callback.
+2. Add `GARMIN_PERSONAL_API_KEY` to Supabase Edge Function secrets and test web authentication plus synchronization.
 3. Garmin Business API for external users, after Garmin approval.
 4. Secure activity synchronization, token refresh, and audit logging.
 
