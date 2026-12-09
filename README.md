@@ -1,31 +1,31 @@
 # Garmin Analytics MVP v0.1
 
-MVP demonstrativ, responsive, în limba română. Deschide `index.html` în browser sau publică folderul pe un hosting static (de exemplu Netlify/Vercel).
+A demonstrative, responsive MVP in English. Open `index.html` in a browser or publish the folder to a static hosting service (for example, Netlify or Vercel).
 
-## Ce funcționează acum
-- Dashboard dark mode, responsive pentru mobil și desktop.
-- Date demonstrative pentru alergare, ciclism, drumeții, înot și sală/fitness.
-- KPI-uri calculate din activitățile afișate.
-- Filtrare după sport și căutare în activități.
-- Modal cu pașii de conectare Garmin.
+## What Works Now
+- Responsive dark-mode dashboard for mobile and desktop.
+- Demonstration data for running, cycling, hiking, swimming, and gym/fitness activities.
+- KPIs calculated from the displayed activities.
+- Sport filtering and activity search.
+- Modal with Garmin connection steps.
 
-## Ce NU este încă activ
-Nu există încă autentificare reală, stocare persistentă, sincronizare Garmin sau OAuth. Datele din interfață sunt fictive. Nu introduce parola Garmin. Conectarea reală necesită accesul aprobat de Garmin și implementarea callback-urilor pe server.
+## What Is Not Active Yet
+Real authentication, persistent storage, Garmin synchronization, and OAuth are not available yet. The interface data is fictitious. Do not enter your Garmin password. Real connection requires approved Garmin access and server-side callback implementation.
 
-## Baza de date
-`supabase/schema.sql` definește tabelele de profil, activități, metrici și conexiuni Garmin, cu Row Level Security. Politicile permit acces numai la rândurile cu `user_id = auth.uid()`. Rolul de administrator nu ocolește izolarea datelor.
+## Database
+`supabase/schema.sql` defines the profile, activity, metric, and Garmin connection tables with Row Level Security. The policies allow access only to rows where `user_id = auth.uid()`. The administrator role does not bypass data isolation.
 
-## Publicare rapidă
-1. Încarcă folderul într-un repository privat GitHub.
-2. Importă repository-ul în Vercel sau Netlify.
-3. Pentru această versiune statică nu sunt necesare variabile de mediu.
-4. Pentru următoarea etapă, creează un proiect Supabase și rulează `supabase/schema.sql` în SQL Editor.
+## Quick Publish
+1. Upload the folder to a private GitHub repository.
+2. Import the repository into Vercel or Netlify.
+3. No environment variables are required for this static version.
+4. For the next stage, create a Supabase project and run `supabase/schema.sql` in the SQL Editor.
 
-## Următoarele etape
-1. Supabase Auth: înregistrare, autentificare, resetare parolă și invitații.
-2. Dashboard alimentat din PostgreSQL, cu RLS testat pentru doi utilizatori.
-3. Garmin Personal API pentru contul proprietarului aplicației.
-4. Garmin Business API pentru utilizatorii externi, după aprobarea Garmin.
-5. Sincronizare securizată, criptarea tokenurilor și audit.
+## Next Steps
+1. Supabase Auth: registration, authentication, password reset, and invitations.
+2. PostgreSQL-powered dashboard with RLS tested for two users.
+3. Garmin Personal API for the application owner's account.
+4. Garmin Business API for external users, after Garmin approval.
+5. Secure synchronization, token encryption, and auditing.
 
-Personal API este doar pentru datele contului personal; Business API și permisiunile sale depind de aprobarea și pachetul Garmin. Nici administratorul nu va vedea datele private ale altor utilizatori.
+The Personal API is only for the personal account's data. The Business API and its permissions depend on Garmin approval and package selection. An administrator cannot view another user's private data.
