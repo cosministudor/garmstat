@@ -4,8 +4,6 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="supabase-url" content="">
-    <meta name="supabase-anon-key" content="">
     <title>Garmin Analytics</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link
@@ -651,7 +649,7 @@
                         <h3>⌚ &nbsp; Conectează Garmin Connect</h3>
                         <p>Sincronizează automat activitățile și datele sportive. Fiecare utilizator va putea vedea
                             exclusiv propriile date.</p><span class="status">● Neconectat</span>
-                    </div><button class="btn" onclick="openModal()">Configurează conexiunea →</button>
+                    </div><button class="btn" onclick="startGarminConnection()">Configurează conexiunea →</button>
                 </div>
                 <div class="footer"><span>© 2026 Garmin Analytics · MVP v0.1</span><span>● Date demonstrative</span>
                 </div>
@@ -662,8 +660,9 @@
         <div class="modal">
             <div class="pill">INTEGRARE GARMIN</div>
             <h2>Conectarea Garmin Connect</h2>
-            <p>Conectorul Garmin nu este încă activ. Pentru conectarea reală sunt necesare aprobarea Garmin Developer
-                Program și configurarea credențialelor pe server.</p>
+            <p>Conectorul Garmin folosește OAuth pe server. Pentru conectarea reală sunt necesare aprobarea Garmin
+                Developer
+                Program și configurarea credențialelor și URL-urilor în Supabase Edge Functions.</p>
             <ol>
                 <li><b>Contul tău:</b> Personal API, pentru propriile date.</li>
                 <li><b>Ceilalți utilizatori:</b> Business API, în funcție de aprobarea și drepturile acordate de Garmin.

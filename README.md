@@ -17,17 +17,37 @@ Real authentication, persistent storage, Garmin synchronization, and OAuth are n
 
 ## Quick Publish
 1. Create a Supabase project and run `supabase/schema.sql` in the SQL Editor.
-2. Set `meta name="supabase-url"` and `meta name="supabase-anon-key"` in `index.html` to the project's public URL and anon key.
-3. Upload the folder to a private GitHub repository.
-4. Import the repository into Vercel or Netlify.
-5. Create at least two test accounts, add activity rows for each account, and run `supabase/rls-test.sql` for the two-user isolation check.
+2. Add the repository secrets described below under GitHub **Settings > Secrets and variables > Actions**.
+3. Push to `main` or run the **Deploy to Vercel** workflow manually.
+4. Create at least two test accounts, add activity rows for each account, and run `supabase/rls-test.sql` for the two-user isolation check.
+
+### GitHub Actions Secrets
+Add these repository secrets:
+
+- `VERCEL_TOKEN`: Vercel account token.
+- `VERCEL_ORG_ID`: Vercel team/user ID.
+- `VERCEL_PROJECT_ID`: Vercel project ID for `garmstat`.
+- `SUPABASE_URL`: `https://yamiuknitmbavwxdtbcb.supabase.co`
+- `SUPABASE_PUBLISHABLE_KEY`: the Supabase publishable key.
+
+The publishable key is public and may be stored in GitHub Secrets, but it is passed as an environment variable at deployment time rather than committed to source. Never store a Supabase service-role key or Garmin client secret in GitHub Actions secrets for this static application; store those only in Supabase/Vercel server secret storage.
 
 The browser configuration must use only the Supabase anon key. Never expose the service-role key in `index.html` or `app.js`.
+
+## Garmin Personal API
+The Personal API flow is implemented through `supabase/functions/garmin-oauth/index.ts`. Deploy it and configure these Supabase secrets:
+
+- `GARMIN_AUTH_URL`, `GARMIN_TOKEN_URL`, `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET`
+- `GARMIN_SCOPES`, `GARMIN_ACTIVITIES_URL`, `GARMIN_REDIRECT_URL`
+- `GARMIN_TOKEN_ENCRYPTION_KEY` (a 32-byte base64 key)
+- `APP_URL` (the public dashboard URL)
+
+The start action validates the signed-in Supabase user, stores a hashed OAuth state and PKCE verifier, and redirects to Garmin. The callback exchanges the authorization code, encrypts access and refresh tokens with AES-GCM, and stores them only in `garmin_connections`. The browser uses only the anon key and never receives Garmin secrets.
 
 ## Next Steps
 1. Supabase Auth: registration, authentication, password reset, and invitations.
 2. PostgreSQL-powered dashboard with RLS tested for two users.
-3. Garmin Personal API for the application owner's account.
+3. Garmin Personal API for the application owner's account: credentials and callback live testing.
 4. Garmin Business API for external users, after Garmin approval.
 5. Secure synchronization, token encryption, and auditing.
 

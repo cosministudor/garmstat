@@ -1,6 +1,6 @@
 (() => {
-    const url = document.querySelector('meta[name="supabase-url"]')?.content.trim();
-    const anonKey = document.querySelector('meta[name="supabase-anon-key"]')?.content.trim();
+    let url = '';
+    let anonKey = '';
     let client = null;
     let liveActivities = [];
 
@@ -102,6 +102,51 @@
         document.querySelector('#auth-modal')?.classList.add('hidden');
     };
 
+    window.startGarminConnection = async function () {
+        if (!client) {
+            openModal();
+            return;
+        }
+
+        const { data: { session } } = await client.auth.getSession();
+        if (!session) {
+            openAuthModal();
+            return;
+        }
+
+        const { data, error } = await client.functions.invoke('garmin-oauth', {
+            body: { action: 'start' }
+        });
+
+        if (error) {
+            showNotice('Garmin connection unavailable', error.message);
+            openModal();
+            return;
+        }
+        if (data?.authorization_url) window.location.assign(data.authorization_url);
+    };
+
+    async function loadGarminConnection() {
+        const { data, error } = await client
+            .from('garmin_connections')
+            .select('status,last_sync_at')
+            .eq('provider', 'garmin_personal')
+            .maybeSingle();
+
+        if (error || !data) return;
+
+        const status = document.querySelector('.connection .status');
+        const button = document.querySelector('.connection .btn');
+        if (status) {
+            status.textContent = data.status === 'connected'
+                ? '● Connected'
+                : '● Connection pending';
+        }
+        if (button && data.status === 'connected') {
+            button.textContent = 'Sync Garmin →';
+        }
+    }
+
     async function authenticate(mode) {
         const email = document.querySelector('#auth-email').value.trim();
         const password = document.querySelector('#auth-password').value;
@@ -123,6 +168,17 @@
     }
 
     async function init() {
+        try {
+            const configResponse = await fetch('/api/config', { headers: { Accept: 'application/json' } });
+            if (configResponse.ok) {
+                const config = await configResponse.json();
+                url = config.supabaseUrl || '';
+                anonKey = config.supabasePublishableKey || '';
+            }
+        } catch {
+            // Demo mode remains available when deployed without the config endpoint.
+        }
+
         if (!document.querySelector('#auth-modal-styles')) {
             const styles = document.createElement('style');
             styles.id = 'auth-modal-styles';
@@ -159,8 +215,16 @@
         const accountButton = document.querySelector('.bottom');
         accountButton?.addEventListener('click', openAuthModal);
 
-        if (session) await loadLiveActivities();
-        else openAuthModal();
+        if (session) {
+            await loadLiveActivities();
+            await loadGarminConnection();
+        } else {
+            openAuthModal();
+        }
+
+        if (new URLSearchParams(window.location.search).get('garmin') === 'connected') {
+            showNotice('Garmin connected', 'Personal API authorization completed successfully.');
+        }
     }
 
     init();

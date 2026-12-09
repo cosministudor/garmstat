@@ -22,6 +22,13 @@ create trigger on_auth_user_created
 after insert on auth.users
 for each row execute function public.handle_new_user();
 
+alter table public.garmin_connections
+  add column if not exists oauth_state_hash text,
+  add column if not exists oauth_code_verifier text,
+  add column if not exists oauth_redirect_uri text,
+  add column if not exists scopes text[],
+  add column if not exists last_sync_at timestamptz;
+
 alter table public.profiles enable row level security; alter table public.activities enable row level security; alter table public.health_metrics enable row level security; alter table public.garmin_connections enable row level security;
 create policy "profile own read" on public.profiles for select using(auth.uid()=id);
 create policy "profile own update" on public.profiles for update using(auth.uid()=id) with check(auth.uid()=id);
