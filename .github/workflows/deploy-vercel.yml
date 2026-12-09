@@ -29,7 +29,7 @@ jobs:
       - name: Install Supabase CLI
         run: npm install --global supabase
 
-      - name: Link Supabase project
+      - name: Apply database migrations
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
             echo "SUPABASE_ACCESS_TOKEN is required" >&2
@@ -49,10 +49,24 @@ jobs:
             echo "Could not derive Supabase project reference from SUPABASE_URL" >&2
             exit 1
           fi
-          supabase link --project-ref "$project_ref"
+          payload="$(jq -n --rawfile query supabase/migrations/202612090001_initial_schema.sql '{query: $query}')"
+          response_file="$(mktemp)"
+          http_status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
+            --request POST "https://api.supabase.com/v1/projects/$project_ref/database/query" \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data "$payload")"
+          cat "$response_file"
+          if [ "$http_status" -lt 200 ] || [ "$http_status" -ge 300 ]; then
+            echo "Supabase migration request failed with HTTP $http_status" >&2
+            exit 1
+          fi
 
-      - name: Apply database migrations
-        run: supabase db push --include-all
+      - name: Deploy Garmin OAuth function
+        run: |
+          host="${SUPABASE_URL#*://}"
+          project_ref="${host%%.*}"
+          supabase functions deploy garmin-oauth --project-ref "$project_ref" --no-verify-jwt
 
   deploy:
     needs: deploy-supabase
