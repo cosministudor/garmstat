@@ -90,9 +90,10 @@
             modal = document.createElement('div');
             modal.id = 'auth-modal';
             modal.className = 'modal hidden';
-            modal.innerHTML = `<div class="dialog"><button type="button" class="close" onclick="closeAuthModal()">×</button><h2>Supabase Account</h2><div id="auth-message"></div><input id="auth-name" type="text" placeholder="Display name" autocomplete="name"><input id="auth-email" type="email" placeholder="Email" autocomplete="email"><input id="auth-password" type="password" placeholder="Password (minimum 6 characters)" autocomplete="current-password"><button id="auth-signin" class="btn" type="button">Sign in</button><button id="auth-signup" class="btn secondary" type="button">Create account</button><button id="auth-reset" class="btn secondary" type="button">Reset password</button><button id="auth-signout" class="btn secondary hidden" type="button">Sign out</button></div>`;
+            modal.innerHTML = `<div class="dialog"><button type="button" class="close" onclick="closeAuthModal()">×</button><h2>Supabase Account</h2><div id="auth-message"></div><button id="auth-google" class="btn google" type="button">Continue with Google</button><input id="auth-name" type="text" placeholder="Display name" autocomplete="name"><input id="auth-email" type="email" placeholder="Email" autocomplete="email"><input id="auth-password" type="password" placeholder="Password (minimum 6 characters)" autocomplete="current-password"><button id="auth-signin" class="btn" type="button">Sign in</button><button id="auth-signup" class="btn secondary" type="button">Create account</button><button id="auth-reset" class="btn secondary" type="button">Reset password</button><button id="auth-signout" class="btn secondary hidden" type="button">Sign out</button></div>`;
             document.body.appendChild(modal);
 
+            document.querySelector('#auth-google').addEventListener('click', signInWithGoogle);
             document.querySelector('#auth-signin').addEventListener('click', () => authenticate('signin'));
             document.querySelector('#auth-signup').addEventListener('click', () => authenticate('signup'));
             document.querySelector('#auth-reset').addEventListener('click', resetPassword);
@@ -161,6 +162,18 @@
         }
         if (button && data.status === 'connected') {
             button.textContent = 'Sync Garmin →';
+        }
+    }
+
+    async function signInWithGoogle() {
+        const message = document.querySelector('#auth-message');
+        const { error } = await client.auth.signInWithOAuth({
+            provider: 'google',
+            options: { redirectTo: window.location.origin + '/' }
+        });
+        if (error) {
+            message.textContent = error.message;
+            message.className = 'auth-error';
         }
     }
 
@@ -251,6 +264,7 @@
                 #auth-modal input{width:100%;border:1px solid #293243;border-radius:6px;background:#111722;color:#f2f4fa;padding:11px}
                 #auth-modal .close{position:absolute;top:10px;right:10px;border:0;background:none;color:#9aa4b6;font-size:20px;cursor:pointer}
                 #auth-modal .secondary{background:#293243}
+                #auth-modal .google{background:#fff;color:#202124;border:1px solid #dadce0}
                 #auth-message.auth-error{color:#f29aa7;font-size:12px}#auth-message.auth-success{color:#8ed0c2;font-size:12px}
             `;
             document.head.appendChild(styles);
