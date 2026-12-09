@@ -99,15 +99,34 @@
             modal = document.createElement('div');
             modal.id = 'auth-modal';
             modal.className = 'modal hidden';
-            modal.innerHTML = `<div class="dialog"><button type="button" class="close auth-close" onclick="closeAuthModal()">×</button><h2>Login to Garmin Stats</h2><div id="auth-message"></div><input id="auth-name" type="text" placeholder="Display name" autocomplete="name"><input id="auth-email" type="email" placeholder="Email" autocomplete="email"><input id="auth-password" type="password" placeholder="Password (minimum 6 characters)" autocomplete="current-password"><button id="auth-signin" class="btn" type="button">Sign in</button><button id="auth-signup" class="btn secondary" type="button">Create account</button><button id="auth-reset" class="btn secondary" type="button">Reset password</button><button id="auth-signout" class="btn secondary hidden" type="button">Sign out</button></div>`;
+            modal.innerHTML = `<div class="dialog"><button type="button" class="close auth-close" onclick="closeAuthModal()">×</button><h2>Garmin Stats Account</h2><div class="auth-tabs"><button id="auth-tab-signin" class="auth-tab active" type="button">Sign in</button><button id="auth-tab-register" class="auth-tab" type="button">Register</button></div><div id="auth-message"></div><div id="auth-signin-form"><input id="auth-email" type="email" placeholder="Email" autocomplete="email"><input id="auth-password" type="password" placeholder="Password" autocomplete="current-password"><button id="auth-signin" class="btn" type="button">Sign in</button><button id="auth-reset" class="btn secondary" type="button">Forgot password</button></div><div id="auth-register-form" class="hidden"><input id="auth-name" type="text" placeholder="Display name" autocomplete="name"><input id="auth-register-email" type="email" placeholder="Email" autocomplete="email"><input id="auth-register-password" type="password" placeholder="Password (minimum 6 characters)" autocomplete="new-password"><input id="auth-register-confirm" type="password" placeholder="Confirm password" autocomplete="new-password"><button id="auth-signup" class="btn" type="button">Create account</button></div><button id="auth-signout" class="btn secondary hidden" type="button">Sign out</button></div>`;
             document.body.appendChild(modal);
 
+            document.querySelector('#auth-tab-signin').addEventListener('click', () => setAuthMode('signin'));
+            document.querySelector('#auth-tab-register').addEventListener('click', () => setAuthMode('register'));
             document.querySelector('#auth-signin').addEventListener('click', () => authenticate('signin'));
             document.querySelector('#auth-signup').addEventListener('click', () => authenticate('signup'));
             document.querySelector('#auth-reset').addEventListener('click', resetPassword);
             document.querySelector('#auth-signout').addEventListener('click', signOut);
         }
         modal.classList.remove('hidden');
+    }
+
+    function setAuthMode(mode) {
+        const signinTab = document.querySelector('#auth-tab-signin');
+        const registerTab = document.querySelector('#auth-tab-register');
+        const signinForm = document.querySelector('#auth-signin-form');
+        const registerForm = document.querySelector('#auth-register-form');
+        const message = document.querySelector('#auth-message');
+
+        signinTab?.classList.toggle('active', mode === 'signin');
+        registerTab?.classList.toggle('active', mode === 'register');
+        signinForm?.classList.toggle('hidden', mode !== 'signin');
+        registerForm?.classList.toggle('hidden', mode !== 'register');
+        if (message) {
+            message.textContent = '';
+            message.className = '';
+        }
     }
 
     window.closeAuthModal = function () {
@@ -174,10 +193,30 @@
     }
 
     async function authenticate(mode) {
-        const name = document.querySelector('#auth-name').value.trim();
-        const email = document.querySelector('#auth-email').value.trim();
-        const password = document.querySelector('#auth-password').value;
+        const name = mode === 'signup'
+            ? document.querySelector('#auth-name').value.trim()
+            : '';
+        const email = mode === 'signup'
+            ? document.querySelector('#auth-register-email').value.trim()
+            : document.querySelector('#auth-email').value.trim();
+        const password = mode === 'signup'
+            ? document.querySelector('#auth-register-password').value
+            : document.querySelector('#auth-password').value;
         const message = document.querySelector('#auth-message');
+        if (mode === 'signup') {
+            const confirmPassword = document.querySelector('#auth-register-confirm').value;
+            if (!name) {
+                message.textContent = 'Enter a display name.';
+                message.className = 'auth-error';
+                return;
+            }
+            if (password !== confirmPassword) {
+                message.textContent = 'Passwords do not match.';
+                message.className = 'auth-error';
+                return;
+            }
+        }
+
         const options = mode === 'signup' && name
             ? { data: { display_name: name } }
             : undefined;
@@ -186,8 +225,30 @@
             : await client.auth.signUp({ email, password, options });
 
         if (result.error) {
-            message.textContent = result.error.message;
-            message.className = 'auth-error';
+            const duplicate = /already|exists|registered|duplicate|identity/i.test(`${result.error.message} ${result.error.code ?? ''}`);
+            if (mode === 'signup' && duplicate) {
+                message.innerHTML = 'This email is already registered. <button id="auth-existing-login" type="button">Login instead</button>';
+                message.className = 'auth-error auth-existing';
+                document.querySelector('#auth-existing-login')?.addEventListener('click', () => {
+                    setAuthMode('signin');
+                    document.querySelector('#auth-email').value = email;
+                    document.querySelector('#auth-password').focus();
+                });
+            } else {
+                message.textContent = result.error.message;
+                message.className = 'auth-error';
+            }
+            return;
+        }
+
+        if (mode === 'signup' && result.data?.user?.identities?.length === 0) {
+            message.innerHTML = 'This email is already registered. <button id="auth-existing-login" type="button">Login instead</button>';
+            message.className = 'auth-error auth-existing';
+            document.querySelector('#auth-existing-login')?.addEventListener('click', () => {
+                setAuthMode('signin');
+                document.querySelector('#auth-email').value = email;
+                document.querySelector('#auth-password').focus();
+            });
             return;
         }
 
@@ -261,7 +322,12 @@
                 #auth-modal .close{position:absolute;top:10px;right:10px;border:0;background:none;color:#9aa4b6;font-size:20px;cursor:pointer}
                 #auth-modal .secondary{background:#293243}
                 #auth-modal.auth-gate .auth-close{display:none}
+                #auth-modal .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border:1px solid #293243;border-radius:8px}
+                #auth-modal .auth-tab{height:36px;border:0;border-radius:5px;background:transparent;color:#9aa4b6;font-weight:700;cursor:pointer}
+                #auth-modal .auth-tab.active{background:#292641;color:#c5baff}
+                #auth-modal #auth-signin-form,#auth-modal #auth-register-form{display:grid;gap:12px}
                 #auth-message.auth-error{color:#f29aa7;font-size:12px}#auth-message.auth-success{color:#8ed0c2;font-size:12px}
+                #auth-message.auth-existing button{border:0;border-bottom:1px solid currentColor;background:none;color:#c5baff;padding:0;font-weight:700;cursor:pointer}
             `;
             document.head.appendChild(styles);
         }
@@ -280,10 +346,12 @@
 
             if (event === 'PASSWORD_RECOVERY') {
                 openAuthModal();
-                document.querySelector('#auth-signin').className = 'btn hidden';
-                document.querySelector('#auth-signup').className = 'btn secondary hidden';
-                document.querySelector('#auth-reset').textContent = 'Update password';
-                document.querySelector('#auth-reset').onclick = updatePassword;
+                document.querySelector('#auth-signin-form').className = 'hidden';
+                document.querySelector('#auth-register-form').className = 'hidden';
+                document.querySelector('#auth-tab-signin').className = 'auth-tab hidden';
+                document.querySelector('#auth-tab-register').className = 'auth-tab hidden';
+                document.querySelector('#auth-signin-form').innerHTML = '<input id="auth-password-recovery" type="password" placeholder="New password (minimum 6 characters)" autocomplete="new-password"><button id="auth-reset" class="btn" type="button">Update password</button>';
+                document.querySelector('#auth-reset').addEventListener('click', updatePassword);
                 document.querySelector('#auth-message').textContent = 'Enter a new password and choose Update password.';
                 document.querySelector('#auth-message').className = 'auth-success';
             } else if (nextSession) {
